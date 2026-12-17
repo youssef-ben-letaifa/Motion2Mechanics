@@ -1,0 +1,14 @@
+session_dir: data/opencap_test_data/Data/sync_2-cameras
+trial_name: walk
+output_dir: artifacts/runs
+augmenter_lstm_dir: data/opencap_assets/MarkerAugmenter/LSTM
+use_sync_keypoints: true
+run_qc: true
+inspect_videos: true
+video_sample_stride: 10
+desync_camera: Cam1
+desync_frames: 0
+dropout_rate: 0.0
+pixel_jitter_px: 0.0
+blur_sigma: 0.0
+seed: 42

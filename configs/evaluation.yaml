@@ -1,0 +1,7 @@
+session_dir: data/opencap_test_data/Data/sync_2-cameras
+trial_name: walk
+b3d_path: addb_dataset_publication/train/No_Arm/vanderZee2022_Formatted_No_Arm/p8/p8.b3d
+output_eval_dir: artifacts/eval
+figures_dir: artifacts/figures
+track_a_error_threshold_deg: 3.0
+track_b_max_frames_per_trial: 600

@@ -1,0 +1,61 @@
+cff-version: 1.2.0
+title: "Motion2Mechanics: Provenance-Aware Gait Biomechanics and Stage-Wise Quality Control"
+message: "If you use Motion2Mechanics in your research, please cite this software and the underlying OpenSim, OpenCap, and AddBiomechanics publications."
+type: software
+version: "0.1.0"
+date-released: "2026-12-17"
+license: Apache-2.0
+authors:
+  - family-names: "Motion2Mechanics Contributors"
+    given-names: "Sousse Research"
+keywords:
+  - biomechanics
+  - gait analysis
+  - OpenSim
+  - OpenCap
+  - AddBiomechanics
+  - quality control
+  - uncertainty quantification
+references:
+  - type: article
+    title: "OpenCap: Human movement dynamics from smartphone videos"
+    authors:
+      - family-names: "Uhlrich"
+        given-names: "Scott D."
+      - family-names: "Falisse"
+        given-names: "Antoine"
+    journal: "PLOS Computational Biology"
+    year: 2023
+    doi: "10.1371/journal.pcbi.1011462"
+  - type: article
+    title: "OpenSim: Simulating musculoskeletal dynamics and neuromuscular control to study human and animal movement"
+    authors:
+      - family-names: "Seth"
+        given-names: "Ajay"
+      - family-names: "Hicks"
+        given-names: "Jennifer L."
+    journal: "PLOS Computational Biology"
+    year: 2018
+    doi: "10.1371/journal.pcbi.1006223"
+  - type: conference-paper
+    title: "AddBiomechanics Dataset: Capturing the Physics of Human Motion at Scale"
+    authors:
+      - family-names: "Werling"
+        given-names: "Keenon"
+      - family-names: "Kaneda"
+        given-names: "Janelle"
+    year: 2024
+    doi: "10.1007/978-3-031-73223-2_27"
+  - type: article
+    title: "A biomechanics dataset of healthy human walking at various speeds, step lengths and step widths"
+    authors:
+      - family-names: "van der Zee"
+        given-names: "Tim J."
+      - family-names: "Mundinger"
+        given-names: "Emily M."
+      - family-names: "Kuo"
+        given-names: "Arthur D."
+    journal: "Scientific Data"
+    year: 2022
+    volume: 9
+    pages: "704"

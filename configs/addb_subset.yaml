@@ -1,0 +1,7 @@
+b3d_path: addb_dataset_publication/train/No_Arm/vanderZee2022_Formatted_No_Arm/p8/p8.b3d
+trial_index: 5
+output_dir: artifacts/runs
+start_frame: 0
+max_frames: 600
+run_opensim_ik: true
+run_opensim_id: true

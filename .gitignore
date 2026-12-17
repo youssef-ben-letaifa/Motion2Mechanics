@@ -1,0 +1,48 @@
+# Virtual environments
+.venv/
+.venv*/
+venv/
+env/
+
+# Local data and raw datasets (never commit raw mocap, videos, or .b3d)
+data/
+addb_dataset_publication/
+*.b3d
+*.mov
+*.mp4
+*.avi
+*.qt
+*.c3d
+*.trc
+*.mot
+*.sto
+
+# Generated artifacts, caches, logs, and checkpoints
+artifacts/
+checkpoints/
+weights/
+*.h5
+*.pth
+*.onnx
+*.pkl
+*.pickle
+opensim.log
+default_Setup_*.xml
+
+# Python caches and build outputs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.log
+
+# Local secrets and OS metadata
+.env
+.env.*
+desktop.ini
+.DS_Store
+Thumbs.db
