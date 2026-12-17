@@ -17,3 +17,9 @@ def test_streamlit_app_renders_all_tabs_without_exception() -> None:
 
     at.sidebar.radio[0].set_value("Saved Evaluation Results").run()
     assert not at.exception
+
+    for view_key in ("track_a", "track_b", "eval"):
+        at_q = AppTest.from_file(str(app_path), default_timeout=30)
+        at_q.query_params["view"] = view_key
+        at_q.run()
+        assert not at_q.exception

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy.signal import find_peaks
+from scipy.signal import butter, filtfilt, find_peaks
 
 if TYPE_CHECKING:
     from motion2mechanics.ingest.opensim_formats import MotionTable
@@ -200,3 +200,84 @@ def compute_kinematic_errors(
         "mean_rms_jerk_deg_s3": float(np.mean(jerks)),
     }
     return per_joint
+
+
+def lowpass_filter_signals(
+    time_s: np.ndarray,
+    data: np.ndarray,
+    cutoff_hz: float = 6.0,
+    order: int = 4,
+) -> np.ndarray:
+    """Apply zero-phase Butterworth low-pass filtering along axis 0 (returns copy if short)."""
+    arr = np.asarray(data, dtype=float)
+    if arr.ndim == 1:
+        arr = arr[:, None]
+        squeeze = True
+    else:
+        squeeze = False
+    if time_s.size < 16 or arr.shape[0] < 16:
+        return arr[:, 0].copy() if squeeze else arr.copy()
+    dt = float(np.median(np.diff(time_s)))
+    if dt <= 0.0:
+        return arr[:, 0].copy() if squeeze else arr.copy()
+    fs = 1.0 / dt
+    nyquist = 0.5 * fs
+    if cutoff_hz <= 0.0 or cutoff_hz >= nyquist:
+        return arr[:, 0].copy() if squeeze else arr.copy()
+    b, a = butter(order, cutoff_hz / nyquist, btype="low")
+    padlen = 3 * max(len(a), len(b))
+    if arr.shape[0] <= padlen:
+        return arr[:, 0].copy() if squeeze else arr.copy()
+    out = np.empty_like(arr)
+    for col in range(arr.shape[1]):
+        series = arr[:, col]
+        if np.any(~np.isfinite(series)):
+            idx = np.arange(series.size)
+            valid = np.isfinite(series)
+            if np.sum(valid) < 2:
+                out[:, col] = series
+                continue
+            series = np.interp(idx, idx[valid], series[valid])
+        out[:, col] = filtfilt(b, a, series)
+    return out[:, 0] if squeeze else out
+
+
+def compute_spatiotemporal_gait_metrics(
+    time_s: np.ndarray,
+    heel_strike_indices: tuple[int, ...],
+    toe_off_indices: tuple[int, ...],
+) -> dict[str, float]:
+    """Compute stride time (s), cadence (steps/min), and stance fraction (%) from events."""
+    if len(heel_strike_indices) < 2:
+        return {
+            "n_strides": 0.0,
+            "stride_time_s": float("nan"),
+            "cadence_steps_per_min": float("nan"),
+            "stance_pct": float("nan"),
+        }
+    stride_durations: list[float] = []
+    stance_pcts: list[float] = []
+    to_arr = np.asarray(toe_off_indices, dtype=int)
+    for hs_a, hs_b in itertools.pairwise(heel_strike_indices):
+        dur = float(time_s[hs_b] - time_s[hs_a])
+        if dur <= 0.0:
+            continue
+        stride_durations.append(dur)
+        within = to_arr[(to_arr > hs_a) & (to_arr < hs_b)]
+        if within.size > 0:
+            stance_dur = float(time_s[int(within[0])] - time_s[hs_a])
+            stance_pcts.append(100.0 * stance_dur / dur)
+    if not stride_durations:
+        return {
+            "n_strides": 0.0,
+            "stride_time_s": float("nan"),
+            "cadence_steps_per_min": float("nan"),
+            "stance_pct": float("nan"),
+        }
+    mean_stride = float(np.mean(stride_durations))
+    return {
+        "n_strides": float(len(stride_durations)),
+        "stride_time_s": mean_stride,
+        "cadence_steps_per_min": float(120.0 / mean_stride),
+        "stance_pct": float(np.mean(stance_pcts)) if stance_pcts else float("nan"),
+    }

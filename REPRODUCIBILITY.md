@@ -85,15 +85,24 @@ for rel in assets:
 .\.venv\Scripts\python.exe -m motion2mechanics analyze-addb --config configs\addb_subset.yaml
 ```
 
-6. **Run full Track A and Track B benchmarks and regenerate figures:**
+6. **Run full Track A and Track B benchmarks, LOPO ablation, and regenerate all visuals:**
 ```powershell
 .\.venv\Scripts\python.exe -m motion2mechanics evaluate --config configs\evaluation.yaml
+.\.venv\Scripts\python.exe -c "from pathlib import Path; from motion2mechanics.evaluation import run_track_a_ablation_and_lopo; run_track_a_ablation_and_lopo(Path('artifacts/eval'), Path('data/opencap_test_data/Data/sync_2-cameras'))"
+.\.venv\Scripts\python.exe scripts\generate_detailed_visuals.py
 ```
+
+7. **Launch UI workbench and export interactive 3D scenes locally:**
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run motion2mechanics\ui\app.py
+```
+Open `http://localhost:8501/?view=track_a`, `http://localhost:8501/?view=track_b`, or `http://localhost:8501/?view=eval`, or open `artifacts\figures\track_a_3d_interactive.html` and `artifacts\figures\track_b_3d_interactive.html` directly in Edge/Chrome.
 
 ## Random seeds and expected outputs
 
 - Track A perturbation seeds: `42` (baseline/desync), `11` and `22` (dropout and pixel jitter replicates), `42` (`1000`-sample bootstrap CI).
 - Expected saved artifacts:
-  - `artifacts/eval/track_a_perturbations.csv` and `artifacts/eval/track_a_summary.json`
-  - `artifacts/eval/track_b_header_audit.csv`, `artifacts/eval/track_b_trials.csv`, and `artifacts/eval/track_b_summary.json`
-  - `artifacts/figures/fig1_track_a_qc_perturbation.png`, `fig2_track_a_auroc.png`, `fig3_track_b_p8_reproduction.png`
+  - `artifacts/eval/track_a_perturbations.csv`, `track_a_summary.json`, `track_a_ablation_lopo.json`, `track_a_filter_ablation.csv`
+  - `artifacts/eval/track_b_header_audit.csv`, `track_b_trials.csv`, and `track_b_summary.json`
+  - `artifacts/figures/fig1_track_a_qc_perturbation.png` through `fig8_track_a_3d_skeleton_sequence.png`
+  - `artifacts/figures/track_a_3d_interactive.html` and `artifacts/figures/track_b_3d_interactive.html`

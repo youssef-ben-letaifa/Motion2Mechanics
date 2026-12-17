@@ -70,11 +70,28 @@ Run the CLI commands:
 .\.venv\Scripts\python.exe -m motion2mechanics evaluate --config configs\evaluation.yaml
 ```
 
-Launch the local Streamlit research workbench:
+Launch the local Streamlit research workbench (supports interactive 3D skeletons, camera overlays, gait-cycle curves, and all saved figures):
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run motion2mechanics\ui\app.py
 ```
+
+Open direct views in your browser:
+
+- Track A (2D video overlays + interactive 3D reconstruction + 6 Hz filter toggle): `http://localhost:8501/?view=track_a`
+- Track B (interactive 3D skeleton + measured GRF vectors + OpenSim IK/ID audit): `http://localhost:8501/?view=track_b`
+- Saved Evaluation Results (KPI cards + `fig1` to `fig8` gallery): `http://localhost:8501/?view=eval`
+
+Regenerate all detailed static figures (`fig4` to `fig8`) and standalone interactive 3D HTML files (`track_a_3d_interactive.html`, `track_b_3d_interactive.html`):
+
+```powershell
+.\.venv\Scripts\python.exe scripts\generate_detailed_visuals.py
+```
+
+To save high-resolution PNG screenshots yourself from the running workbench:
+
+- Any interactive 3D Plotly chart has a camera icon ("Download plot as a png") in its top-right hover toolbar.
+- Any open Edge or Chrome view can be captured cleanly via `Ctrl+Shift+S` ("Capture full page").
 
 ## Datasets and cards
 
