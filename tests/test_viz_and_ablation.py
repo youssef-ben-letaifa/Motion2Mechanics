@@ -127,3 +127,36 @@ def test_build_track_a_3d_figure_and_save_html(tmp_path: Path) -> None:
     html_path = save_interactive_3d_html(fig, tmp_path / "scene.html")
     assert html_path.is_file()
     assert html_path.stat().st_size > 10000
+
+
+def test_match_videos_to_keypoints_detects_swapped_cameras(tmp_path: Path) -> None:
+    import cv2
+
+    from motion2mechanics.camera.video_qc import match_videos_to_keypoints
+
+    w, h, n = 160, 120, 24
+    fourcc = cv2.VideoWriter_fourcc(*"MJPG")
+    p0 = tmp_path / "cam0.avi"
+    p1 = tmp_path / "cam1.avi"
+    w0 = cv2.VideoWriter(str(p0), fourcc, 30.0, (w, h))
+    w1 = cv2.VideoWriter(str(p1), fourcc, 30.0, (w, h))
+
+    # Cam0 video moves right-to-left (130 -> 30); Cam1 video moves left-to-right (30 -> 130)
+    xs_0 = np.linspace(130, 30, n)
+    xs_1 = np.linspace(30, 130, n)
+    for x0, x1 in zip(xs_0, xs_1):
+        f0 = np.zeros((h, w, 3), dtype=np.uint8)
+        f1 = np.zeros((h, w, 3), dtype=np.uint8)
+        cv2.circle(f0, (round(x0), 60), 10, (255, 255, 255), -1)
+        cv2.circle(f1, (round(x1), 60), 10, (255, 255, 255), -1)
+        w0.write(f0)
+        w1.write(f1)
+    w0.release()
+    w1.release()
+
+    # Keypoints intentionally match opposite videos
+    kp0 = np.repeat(np.column_stack([xs_1, np.full(n, 60.0)])[:, None, :], 3, axis=1)
+    kp1 = np.repeat(np.column_stack([xs_0, np.full(n, 60.0)])[:, None, :], 3, axis=1)
+    mapping, swapped = match_videos_to_keypoints({"Cam0": p0, "Cam1": p1}, {"Cam0": kp0, "Cam1": kp1})
+    assert swapped is True
+    assert mapping == {"Cam0": "Cam1", "Cam1": "Cam0"}

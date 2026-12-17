@@ -14,6 +14,7 @@ import pandas as pd
 from matplotlib.patches import Patch
 
 from motion2mechanics.camera.projection import CameraModel
+from motion2mechanics.camera.video_qc import match_videos_to_keypoints
 from motion2mechanics.ingest.addb_b3d import AddBSubjectReader, export_addb_trial_opensim
 from motion2mechanics.ingest.opencap_session import load_opencap_session
 from motion2mechanics.ingest.opensim_formats import read_mot_or_sto, read_trc
@@ -185,17 +186,23 @@ def generate_track_a_detailed_figures(
     # Figure 4: Real dual-camera 2D MMPose overlays + normalized gait-cycle curves
     fig = plt.figure(figsize=(13.5, 8.2), dpi=160)
     gs = fig.add_gridspec(2, 6, height_ratios=[1.15, 1.0], hspace=0.35, wspace=0.45)
-    frame_idx = 150
+    frame_idx = 250
+
+    raw_seqs = {c: load_opencap_raw_pkl(c, session.keypoint_pkl_paths[c]) for c in ("Cam0", "Cam1")}
+    vid_map, vid_swapped = match_videos_to_keypoints(
+        session.video_paths, {c: s.xy_px for c, s in raw_seqs.items()}
+    )
 
     for idx_cam, cam in enumerate(("Cam0", "Cam1")):
         ax_img = fig.add_subplot(gs[0, idx_cam * 3 : (idx_cam + 1) * 3])
-        cap = cv2.VideoCapture(str(session.video_paths[cam]))
+        matched_vid_cam = vid_map.get(cam, cam)
+        cap = cv2.VideoCapture(str(session.video_paths[matched_vid_cam]))
         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
         ok, frame_bgr = cap.read()
         cap.release()
         if ok and frame_bgr is not None:
             rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-            kp = load_opencap_raw_pkl(cam, session.keypoint_pkl_paths[cam])
+            kp = raw_seqs[cam]
             kp_index = {n: i for i, n in enumerate(kp.keypoint_names)}
             pts = kp.xy_px[min(frame_idx, kp.xy_px.shape[0] - 1)]
             conf = kp.confidence[min(frame_idx, kp.confidence.shape[0] - 1)]
@@ -228,13 +235,14 @@ def generate_track_a_detailed_figures(
             vx = pts[good, 0]
             vy = pts[good, 1]
             if vx.size > 0:
-                x0, x1 = max(0.0, float(np.min(vx)) - 90.0), min(float(rgb.shape[1]), float(np.max(vx)) + 90.0)
-                y0, y1 = max(0.0, float(np.min(vy)) - 70.0), min(float(rgb.shape[0]), float(np.max(vy)) + 70.0)
+                x0, x1 = max(0.0, float(np.min(vx)) - 140.0), min(float(rgb.shape[1]), float(np.max(vx)) + 140.0)
+                y0, y1 = max(0.0, float(np.min(vy)) - 100.0), min(float(rgb.shape[0]), float(np.max(vy)) + 110.0)
                 ax_img.set_xlim(x0, x1)
                 ax_img.set_ylim(y1, y0)
+        swap_note = f" on matched {matched_vid_cam} video" if vid_swapped else ""
         ax_img.set_title(
-            f"{cam} raw frame #{frame_idx} + MMPose 2D skeleton (estimated_from_video)",
-            fontsize=10,
+            f"{cam} MMPose 2D{swap_note} (#{frame_idx}, estimated_from_video)",
+            fontsize=9.5,
         )
         ax_img.set_xlabel("Pixel X")
         ax_img.set_ylabel("Pixel Y")

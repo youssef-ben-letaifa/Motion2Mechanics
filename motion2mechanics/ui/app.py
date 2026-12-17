@@ -13,6 +13,7 @@ import numpy as np
 import streamlit as st
 
 from motion2mechanics.camera.projection import CameraModel
+from motion2mechanics.camera.video_qc import match_videos_to_keypoints
 from motion2mechanics.ingest.addb_b3d import AddBSubjectReader
 from motion2mechanics.ingest.opencap_session import load_opencap_session
 from motion2mechanics.ingest.opensim_formats import read_mot_or_sto, read_trc
@@ -134,18 +135,31 @@ if workflow.startswith("Track A"):
                 )
 
         if session.keypoint_pkl_paths:
-            seq0 = load_opencap_raw_pkl(session.camera_names[0], session.keypoint_pkl_paths[session.camera_names[0]])
-            frame_idx = st.slider("Inspect video frame (all calibrated cameras)", 0, max(0, seq0.xy_px.shape[0] - 1), 150)
+            seqs = {
+                c: load_opencap_raw_pkl(c, session.keypoint_pkl_paths[c])
+                for c in session.camera_names
+                if c in session.keypoint_pkl_paths
+            }
+            vid_map, vid_swapped = match_videos_to_keypoints(
+                session.video_paths, {c: s.xy_px for c, s in seqs.items()}
+            )
+            if vid_swapped:
+                st.warning(
+                    "Upstream folder video mismatch detected: matching each camera's 2D keypoints "
+                    "to its visually aligned video stream ("
+                    + ", ".join(f"{k}->{v}" for k, v in sorted(vid_map.items()))
+                    + ")."
+                )
+            seq0 = seqs[session.camera_names[0]]
+            frame_idx = st.slider("Inspect video frame (all calibrated cameras)", 0, max(0, seq0.xy_px.shape[0] - 1), 250)
             vid_cols = st.columns(len(session.camera_names))
             for col_w, cam_name in zip(vid_cols, session.camera_names):
-                seq = load_opencap_raw_pkl(cam_name, session.keypoint_pkl_paths[cam_name])
-                img = _draw_2d_overlay(session.video_paths[cam_name], seq.xy_px, seq.confidence, seq.keypoint_names, frame_idx)
+                seq = seqs[cam_name]
+                vid_cam = vid_map.get(cam_name, cam_name)
+                img = _draw_2d_overlay(session.video_paths[vid_cam], seq.xy_px, seq.confidence, seq.keypoint_names, frame_idx)
                 if img is not None:
-                    col_w.image(
-                        img,
-                        caption=f"{cam_name} frame #{frame_idx} (estimated_from_video)",
-                        width=320,
-                    )
+                    cap_txt = f"{cam_name} kpts on {vid_cam} frame #{frame_idx} (estimated_from_video)"
+                    col_w.image(img, caption=cap_txt, width=320)
 
         if st.button("Run Track A Reconstruction + OpenSim 4.6 IK", type="primary"):
             with st.spinner("Running triangulation, MarkerAugmenter v0.3, and OpenSim 4.6 IK..."):
