@@ -17,8 +17,9 @@ addb_dataset_publication/
 *.mot
 *.sto
 
-# Generated artifacts, caches, logs, and checkpoints
+# Generated artifacts, caches, logs, and local report bundle
 artifacts/
+report/
 checkpoints/
 weights/
 *.h5

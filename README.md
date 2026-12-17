@@ -14,24 +14,52 @@ Motion2Mechanics is reproducible, provenance-aware research software for human w
 
 ## Architecture
 
-```text
-Track A (Video)                          Track B (Mocap + Force Plates)
-  .mov + calibration + 2D .pkl             addb_dataset_publication (.b3d)
-        |                                        |
-        v                                        v
-  DLT Triangulation + LSTM v0.3            SubjectOnDisk Protobuf Decoder
-        |                                        |
-        v                                        v
-  OpenSim 4.6 Inverse Kinematics           OpenSim 4.6 IK + Inverse Dynamics
-        |                                        |
-        +----------------+-----------------------+
-                         |
-                         v
-         Stage-Wise QC + Provenance Tagging
-         (CLI + Streamlit Workbench + CSV/JSON)
+```mermaid
+flowchart TD
+    subgraph TrackA["Track A: Video-to-Kinematics (No GRF Inferred)"]
+        VA["Synchronized .mov + Camera Calibration"] --> M2K["Motion-Centroid Video Matcher & Video QC"]
+        KP["2D MMPose .pkl Keypoints (estimated_from_video)"] --> M2K
+        M2K --> DLT["Weighted DLT Triangulation + Checkerboard R_y(90) R_x(90)"]
+        DLT --> LSTM["Pure-NumPy MarkerAugmenter v0.3 LSTM (predicted_model)"]
+        LSTM --> IK_A["OpenSim 4.6 InverseKinematicsTool (opensim_ik)"]
+        IK_A --> GAIT_A["Zeni Kinematic Gait Events + 6 Hz Butterworth LP"]
+        IK_A -. "ProvenanceViolationError (Video-only ID blocked)" .-> GUARD["Strict Measured-Force Guard"]
+    end
+
+    subgraph TrackB["Track B: Mocap-to-Biomechanics (AddBiomechanics)"]
+        B3D["AddBiomechanics .b3d Archive"] --> PROTO["Pure-Python SubjectOnDisk Protobuf Decoder"]
+        PROTO --> AUDIT["MissingGRFReason & Root Residual Physics Audit"]
+        PROTO --> EXP["SI OpenSim Export (.osim, .trc, measured .mot)"]
+        EXP --> IK_B["OpenSim 4.6 IK + InverseDynamicsTool (opensim_id)"]
+    end
+
+    GAIT_A --> QC["Stage-Wise QC Engine (2D, Reproj, Bone CV, IK RMS, Residuals)"]
+    IK_B --> QC
+    AUDIT --> QC
+    QC --> OUT["Provenance-Tagged Exports: CLI, Streamlit 3D Workbench, Plots, CSV/JSON"]
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries and [docs/PROVENANCE_AND_LICENSE_AUDIT.md](docs/PROVENANCE_AND_LICENSE_AUDIT.md) for pinned upstream commits.
+
+## Visual results summary
+
+| Track A perturbation sensitivity & QC correlation | Track A ROC & AUROC vs. 2D confidence |
+| :---: | :---: |
+| ![Track A perturbation sensitivity and QC correlation](docs/images/fig1_track_a_qc_perturbation.png) | ![Track A ROC curves and AUROC comparison](docs/images/fig2_track_a_auroc.png) |
+
+| Track A stage ablation, LOPO CV & 6 Hz filter effect | Track A 3D reconstruction & calibrated 2-camera rig |
+| :---: | :---: |
+| ![Track A stage ablation and LOPO CV](docs/images/fig5_track_a_stage_ablation_lopo.png) | ![Track A 3D reconstruction sequence](docs/images/fig8_track_a_3d_skeleton_sequence.png) |
+
+| Track B 4-phase 3D skeleton, GRF & OpenSim ID | Track B MissingGRFReason & Hicks <5% BW audit |
+| :---: | :---: |
+| ![Track B 3D skeleton and GRF sequences](docs/images/fig6_track_b_3d_skeleton_grf.png) | ![Track B residuals and per-joint ID RMSE](docs/images/fig7_track_b_id_residuals_detail.png) |
+
+| Track B (`p8.b3d`) IK reproduction & 137-segment residual separation |
+| :---: |
+| ![Track B p8 IK reproduction and segment residuals](docs/images/fig3_track_b_p8_reproduction.png) |
+
+> *Note:* Video-frame overlay `fig4_track_a_gait_cycles_and_overlay.png` and standalone interactive 3D HTML files (`track_a_3d_interactive.html`, `track_b_3d_interactive.html`) are generated locally into gitignored `artifacts/figures/` (and copied into `report/figures/`) by `scripts\generate_detailed_visuals.py`, keeping third-party raw video frames out of Git.
 
 ## Installation without Conda
 

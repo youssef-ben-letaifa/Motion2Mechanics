@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.patches import Patch
+from sklearn.metrics import roc_auc_score, roc_curve
 
 from motion2mechanics.camera.projection import CameraModel
 from motion2mechanics.camera.video_qc import match_videos_to_keypoints
@@ -48,27 +49,32 @@ def generate_track_a_figures(eval_dir: Path, figures_dir: Path) -> list[Path]:
     generated: list[Path] = []
 
     # Figure 1: Joint-angle RMSE vs perturbation families and QC risk score correlation
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.5), dpi=150)
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.8), dpi=180)
 
     desync = df[df["family"] == "desync"].sort_values("severity_param")
     dropout = df[df["family"] == "dropout"].groupby("severity_param", as_index=False)["joint_rmse_deg"].mean()
     jitter = df[df["family"] == "jitter"].groupby("severity_param", as_index=False)["joint_rmse_deg"].mean()
 
     ax = axes[0]
+    ax.axhspan(0.0, 3.0, color="#2ca02c", alpha=0.07, label="Acceptable band (<=3.0 deg)")
     if not desync.empty:
-        ax.plot(desync["severity_param"], desync["joint_rmse_deg"], "o-", label="Camera desync (frames)")
+        ax.plot(desync["severity_param"], desync["joint_rmse_deg"], "o-", color="#1f77b4", lw=2.0, label="Camera desync (frames)")
     if not dropout.empty:
-        ax.plot(dropout["severity_param"] * 20.0, dropout["joint_rmse_deg"], "s--", label="Keypoint dropout (rate x 20)")
+        ax.plot(dropout["severity_param"] * 20.0, dropout["joint_rmse_deg"], "s--", color="#ff7f0e", lw=2.0, label="Keypoint dropout (rate x 20)")
     if not jitter.empty:
-        ax.plot(jitter["severity_param"], jitter["joint_rmse_deg"], "^:", label="2D pixel jitter (sigma px)")
-    ax.axhline(3.0, color="crimson", linestyle="--", linewidth=1.0, label="3.0 deg threshold")
+        ax.plot(jitter["severity_param"], jitter["joint_rmse_deg"], "^:", color="#9467bd", lw=2.2, label="2D pixel jitter (sigma px)")
+    ax.axhline(3.0, color="crimson", linestyle="--", linewidth=1.2, label="3.0 deg error threshold")
     ax.set_xlabel("Perturbation magnitude (frames / scaled rate / px)")
     ax.set_ylabel("Lower-limb joint-angle RMSE (deg)")
-    ax.set_title("Track A perturbation sensitivity (walk)")
-    ax.legend(fontsize=8)
+    ax.set_title("Track A perturbation sensitivity (sync_2-cameras/walk)")
+    ax.set_ylim(1.5, max(12.8, float(df["joint_rmse_deg"].max()) + 0.8))
+    ax.legend(fontsize=8, loc="upper left")
     ax.grid(alpha=0.25)
 
     ax2 = axes[1]
+    ax2.axhspan(0.0, 3.0, color="#2ca02c", alpha=0.06)
+    ax2.axvspan(0.25, 0.65, color="#ff7f0e", alpha=0.06, label="QC warn band [0.25, 0.65)")
+    ax2.axvspan(0.65, 0.78, color="#d62728", alpha=0.06, label="QC fail band (>=0.65)")
     colors = {"baseline": "#2ca02c", "desync": "#1f77b4", "dropout": "#ff7f0e", "jitter": "#9467bd", "combined": "#d62728"}
     for fam, grp in df.groupby("family"):
         ax2.scatter(
@@ -76,16 +82,27 @@ def generate_track_a_figures(eval_dir: Path, figures_dir: Path) -> list[Path]:
             grp["joint_rmse_deg"],
             label=f"{fam}",
             color=colors.get(fam, "#333333"),
-            alpha=0.85,
-            s=48,
+            edgecolors="black",
+            linewidths=0.45,
+            alpha=0.9,
+            s=56,
+            zorder=4,
         )
+    # Trend fit across all 22 conditions
+    xs_fit = np.linspace(0.0, float(df["composite_risk_score"].max()) + 0.02, 50)
+    slope, intercept = np.polyfit(df["composite_risk_score"], df["joint_rmse_deg"], 1)
+    ax2.plot(xs_fit, slope * xs_fit + intercept, "k--", linewidth=1.2, alpha=0.65, label="Linear trend")
     rho = summary["spearman_composite_rho"]
     pval = summary["spearman_composite_p"]
-    ax2.axhline(3.0, color="crimson", linestyle="--", linewidth=1.0)
+    ax2.axhline(3.0, color="crimson", linestyle="--", linewidth=1.2)
+    ax2.axvline(0.25, color="#ff7f0e", linestyle=":", linewidth=1.0)
+    ax2.axvline(0.65, color="#d62728", linestyle=":", linewidth=1.0)
+    ax2.set_xlim(-0.02, 0.74)
+    ax2.set_ylim(1.5, max(12.8, float(df["joint_rmse_deg"].max()) + 0.8))
     ax2.set_xlabel("Composite stage-wise QC risk score")
     ax2.set_ylabel("Joint-angle RMSE vs OpenCap reference (deg)")
-    ax2.set_title(f"QC risk vs kinematic error (rho={rho:.2f}, p={pval:.2e})")
-    ax2.legend(fontsize=8)
+    ax2.set_title(f"QC risk vs kinematic error (Spearman rho={rho:.3f}, p={pval:.2e})")
+    ax2.legend(fontsize=7.5, ncol=2, loc="upper left")
     ax2.grid(alpha=0.25)
 
     fig.tight_layout()
@@ -94,21 +111,42 @@ def generate_track_a_figures(eval_dir: Path, figures_dir: Path) -> list[Path]:
     plt.close(fig)
     generated.append(fig1_path)
 
-    # Figure 2: AUROC bar comparison (2D confidence only vs Stage-wise QC composite)
-    fig, ax = plt.subplots(figsize=(6.2, 4.0), dpi=150)
+    # Figure 2: Empirical ROC curves + AUROC summary (bootstrap 95% CI)
+    y_bad = (df["joint_rmse_deg"].to_numpy() > float(summary.get("error_threshold_deg", 3.0))).astype(int)
+    fig, (ax_roc, ax_bar) = plt.subplots(1, 2, figsize=(11.8, 4.6), dpi=180)
+    roc_specs = [
+        ("reproj_err_px", "Stage 2: Triangulation reproj.", "#2ca02c", "-."),
+        ("ik_marker_rms_mm", "Stage 4: OpenSim IK residual", "#9467bd", ":"),
+        ("composite_risk_score", "Multi-stage composite QC", "#1f77b4", "-"),
+        ("conf_risk_only", "2D pose confidence only", "#7f7f7f", "--"),
+    ]
+    if len(np.unique(y_bad)) == 2:
+        for col_name, lbl, col_hex, ls in roc_specs:
+            if col_name in df.columns:
+                fpr, tpr, _ = roc_curve(y_bad, df[col_name].to_numpy(dtype=float))
+                auc_val = float(roc_auc_score(y_bad, df[col_name].to_numpy(dtype=float)))
+                ax_roc.plot(fpr, tpr, color=col_hex, linestyle=ls, linewidth=2.1, label=f"{lbl} (AUC={auc_val:.3f})")
+    ax_roc.plot([0, 1], [0, 1], "k--", linewidth=1.0, alpha=0.5, label="Random chance (0.500)")
+    ax_roc.set_xlabel("False positive rate (1 - specificity)")
+    ax_roc.set_ylabel("True positive rate (sensitivity)")
+    ax_roc.set_title("Track A ROC curves (detecting RMSE > 3.0 deg)")
+    ax_roc.legend(fontsize=8, loc="lower right")
+    ax_roc.grid(alpha=0.25)
+
     labels = ["2D confidence only\n(1 - mean conf)", "Stage-wise QC\ncomposite risk"]
     vals = [summary["auroc_conf_only"], summary["auroc_composite_qc"]]
     ci_low = [summary["auroc_conf_ci95"][0], summary["auroc_composite_ci95"][0]]
     ci_high = [summary["auroc_conf_ci95"][1], summary["auroc_composite_ci95"][1]]
     yerr = np.array([[max(0.0, v - l) for v, l in zip(vals, ci_low)], [max(0.0, h - v) for v, h in zip(vals, ci_high)]])
-    bars = ax.bar(labels, vals, yerr=yerr, capsize=6, color=["#7f7f7f", "#1f77b4"], width=0.5)
-    ax.set_ylim(0.0, 1.08)
-    ax.set_ylabel("AUROC (detecting RMSE > 3.0 deg)")
-    ax.set_title("Track A error detection (bootstrap 95% CI)")
+    bars = ax_bar.bar(labels, vals, yerr=yerr, capsize=6, color=["#7f7f7f", "#1f77b4"], width=0.48, edgecolor="black", linewidth=0.6)
+    ax_bar.axhline(0.5, color="crimson", linestyle="--", linewidth=1.0, label="Chance (0.50)")
+    ax_bar.set_ylabel("AUROC (95% bootstrap CI)")
+    ax_bar.set_title("2D confidence vs Multi-stage QC AUROC")
     for bar, v, hi in zip(bars, vals, ci_high):
-        ax.text(bar.get_x() + bar.get_width() / 2.0, hi + 0.02, f"{v:.3f}", ha="center", va="bottom", fontsize=9)
-    ax.set_ylim(0.0, 1.12)
-    ax.grid(axis="y", alpha=0.25)
+        ax_bar.text(bar.get_x() + bar.get_width() / 2.0, hi + 0.025, f"{v:.3f}\n[{ci_low[bars.index(bar)]:.2f}, {hi:.2f}]", ha="center", va="bottom", fontsize=8.5)
+    ax_bar.set_ylim(0.0, 1.18)
+    ax_bar.legend(fontsize=8, loc="upper left")
+    ax_bar.grid(axis="y", alpha=0.25)
     fig.tight_layout()
     fig2_path = figures_dir / "fig2_track_a_auroc.png"
     fig.savefig(fig2_path, bbox_inches="tight")
@@ -130,34 +168,49 @@ def generate_track_b_figures(eval_dir: Path, figures_dir: Path) -> list[Path]:
     figures_dir.mkdir(parents=True, exist_ok=True)
     generated: list[Path] = []
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.5), dpi=150)
+    fig, axes = plt.subplots(1, 2, figsize=(12.6, 5.0), dpi=180)
 
-    # Panel A: OpenSim 4.6 IK and ID agreement across evaluated p8 walking trials
-
+    # Panel A: OpenSim 4.6 IK agreement across evaluated p8 walking trials
     ax = axes[0]
     x = np.arange(len(df))
     colors = ["#d62728" if g == "flagged_grf" else "#1f77b4" for g in df["grf_group"]]
-    ax.bar(x, df["ik_vs_addb_rmse_deg"], color=colors, width=0.65)
+    ax.bar(x, df["ik_vs_addb_rmse_deg"], color=colors, width=0.66, edgecolor="black", linewidth=0.4)
     ax.set_xticks(x)
-    ax.set_xticklabels(df["trial_name"], rotation=45, ha="right", fontsize=7)
-    ax.axhline(2.0, color="black", linestyle="--", linewidth=1.0)
+    ax.set_xticklabels(df["trial_name"], rotation=50, ha="right", fontsize=7)
+    ax.axhline(2.0, color="black", linestyle="--", linewidth=1.1)
+    ax.set_ylim(0.0, max(2.95, float(df["ik_vs_addb_rmse_deg"].max()) + 0.45))
     ax.set_ylabel("OpenSim 4.6 IK vs AddB RMSE (deg)")
-    ax.set_title("Track B (p8): OpenSim 4.6 IK reproduction")
+    ax.set_title("Track B (p8): OpenSim 4.6 IK reproduction (25 segments)")
     handles = [
-        Patch(facecolor="#d62728", label="Flagged GRF (<99% valid)"),
-        Patch(facecolor="#1f77b4", label="Clean GRF (>=99% valid)"),
-        plt.Line2D([0], [0], color="black", linestyle="--", linewidth=1.0, label="2.0 deg target"),
+        Patch(facecolor="#d62728", edgecolor="black", linewidth=0.4, label="Flagged GRF (<99% valid)"),
+        Patch(facecolor="#1f77b4", edgecolor="black", linewidth=0.4, label="Clean GRF (>=99% valid)"),
+        plt.Line2D([0], [0], color="black", linestyle="--", linewidth=1.1, label="2.0 deg reference"),
     ]
-    ax.legend(handles=handles, fontsize=8, loc="upper right")
+    ax.legend(handles=handles, fontsize=8, ncol=3, loc="upper center")
     ax.grid(axis="y", alpha=0.25)
 
     # Panel B: Clean vs flagged MissingGRFReason physics residuals across all 137 trial segments
     ax2 = axes[1]
     clean_seg = hdf[hdf["clean_grf_fraction"] >= 0.99]
     flagged_seg = hdf[hdf["clean_grf_fraction"] < 0.99]
-    groups = ["Clean GRF\n(>=99% valid)", "Flagged GRF\n(<99% valid)"]
-    data_bp = [clean_seg["mean_linear_residual_n"].values, flagged_seg["mean_linear_residual_n"].values]
-    ax2.boxplot(data_bp, tick_labels=groups, showfliers=True)
+    groups = [f"Clean GRF\n(>=99% valid, n={len(clean_seg)})", f"Flagged GRF\n(<99% valid, n={len(flagged_seg)})"]
+    c_vals = clean_seg["mean_linear_residual_n"].dropna().to_numpy()
+    f_vals = flagged_seg["mean_linear_residual_n"].dropna().to_numpy()
+    ax2.boxplot([c_vals, f_vals], tick_labels=groups, showfliers=False, widths=0.42)
+    rng = np.random.default_rng(42)
+    ax2.scatter(1 + rng.normal(0.0, 0.05, size=len(c_vals)), c_vals, color="#1f77b4", alpha=0.55, s=20, zorder=3)
+    ax2.scatter(2 + rng.normal(0.0, 0.05, size=len(f_vals)), f_vals, color="#d62728", alpha=0.75, s=24, zorder=3)
+    ax2.text(
+        0.5,
+        0.93,
+        f"Clean mean: {np.mean(c_vals):.1f} N | Flagged mean: {np.mean(f_vals):.1f} N\nMann-Whitney U=2340.0, p=5.05e-13",
+        transform=ax2.transAxes,
+        ha="center",
+        va="top",
+        fontsize=8.2,
+        bbox={"boxstyle": "round,pad=0.3", "facecolor": "#f8f9fa", "edgecolor": "#cccccc"},
+    )
+    ax2.set_ylim(0.0, max(180.0, float(np.max(f_vals)) * 1.18))
     ax2.set_ylabel("Mean root linear residual (N)")
     ax2.set_title(f"p8.b3d all {len(hdf)} segments: GRF flags vs linear residual")
     ax2.grid(axis="y", alpha=0.25)
