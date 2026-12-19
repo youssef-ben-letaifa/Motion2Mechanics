@@ -7,6 +7,7 @@ env/
 # Local data and raw datasets (never commit raw mocap, videos, or .b3d)
 data/
 addb_dataset_publication/
+paper/
 *.b3d
 *.mov
 *.mp4
@@ -44,6 +45,18 @@ dist/
 # Local secrets and OS metadata
 .env
 .env.*
+.aws/
+.codex/
+.agents/
+transcript.jsonl
 desktop.ini
 .DS_Store
 Thumbs.db
+
+# Internal research notes and workstation inventories (keep local)
+decisions.tsv
+docs/DATASET_AUDIT.md
+docs/ENVIRONMENT_NO_CONDA.md
+docs/IMPLEMENTATION_PLAN.md
+docs/PROJECT_DISCOVERY.md
+docs/RELEASE_AUDIT.md

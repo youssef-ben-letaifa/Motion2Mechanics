@@ -1,15 +1,15 @@
 # Reproducibility guide
 
-This document specifies the exact versions, hardware, pinned upstream commits, commands, and deterministic outputs required to reproduce Motion2Mechanics without Conda.
+This guide records the supported software baseline, pinned upstream revisions, data setup, and commands for reproducing Motion2Mechanics without Conda.
 
-## Workstation and software environment
+## Software baseline
 
-- **Operating system:** Windows (64-bit)
-- **CPU and RAM:** AMD Ryzen 9 270 (8 cores, 16 logical processors), 31.26 GB RAM, integrated AMD Radeon 780M GPU (no NVIDIA GPU or CUDA)
-- **Python:** `Python 3.11.9` (64-bit) in project-local `.venv`
-- **OpenSim:** `4.6` (`C:\OpenSim 4.6`, build date `2026-07-08`) plus PyPI `opensim==4.6` and `numpy==2.4.6`
-- **C++ toolchain and Git:** Visual Studio Community 2026 (`18.12.1+12412.261`), MSVC `14.52.37025`, `git 2.56.1.windows.1`, `git-lfs 3.8.1`
-- **Exact package lockfile:** [requirements-lock.txt](requirements-lock.txt)
+- **Operating system:** 64-bit Windows
+- **Python:** 64-bit Python 3.11 in a project-local `.venv`
+- **OpenSim:** `4.6`
+- **Python dependencies:** pinned in [requirements-lock.txt](requirements-lock.txt)
+
+The setup scripts default to `C:\OpenSim 4.6`. `doctor.ps1` and `run_smoke_test.ps1` accept an alternate OpenSim installation path.
 
 ## Pinned upstream commits and data hashes
 
@@ -17,18 +17,20 @@ This document specifies the exact versions, hardware, pinned upstream commits, c
 - `opencap-org/opencap-processing`: `72b5416bf6172fe3d9b42b01e1a02252362b20fc`
 - `stanfordnmbl/opencap-test-data`: `63546b73ab2a3c6dd6c95a05d66e0527bab873c7` (sparse checkout of `Data/sync_2-cameras` and `Data/calibration-fixtures/sync_2-cameras` into `data/opencap_test_data`)
 - `keenon/nimblephysics`: `c405b056fc35068027e03e0c384e84e12870b475` (`SubjectOnDisk.proto` and `Eigen.proto`)
-- Local AddBiomechanics file: `addb_dataset_publication\train\No_Arm\vanderZee2022_Formatted_No_Arm\p8\p8.b3d`
+- AddBiomechanics file used for the current Track B evaluation: `addb_dataset_publication\train\No_Arm\vanderZee2022_Formatted_No_Arm\p8\p8.b3d`
   - Size: `1,976,496,949` bytes
   - SHA-256: `0A10DE8C8F57847074820CA2D352F0B51E81394AAED5036D894C6612724BC247`
 
-## Exact reproduction commands (PowerShell)
+## Reproduction commands (PowerShell)
+
+Research datasets and model weights are not included in this repository. Obtain them from their respective sources, check their terms, and place them under the documented local `data/` or `addb_dataset_publication/` directories before running dataset workflows. This guide does not grant rights to use or redistribute third-party data or model assets.
 
 1. **Create `.venv` and install pinned packages without Conda:**
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup_env.ps1
 ```
 
-2. **Verify workstation and OpenSim 4.6 bindings:**
+2. **Verify the environment and OpenSim 4.6 bindings:**
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\doctor.ps1
 powershell -ExecutionPolicy Bypass -File scripts\run_smoke_test.ps1

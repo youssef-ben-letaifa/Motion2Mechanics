@@ -32,7 +32,7 @@ Track B (Motion-capture-to-biomechanics)
 | `camera` | Video integrity, Laplacian sharpness, brightness, camera projection matrices | Validates camera sync and computes 2D reprojection residuals |
 | `pose` | 2D keypoint loading, confidence stats, controlled perturbations | Normalizes 2D keypoint arrays `(T, K, 3)` as `(x_px, y_px, confidence)` |
 | `reconstruction` | Multi-view weighted DLT triangulation and MarkerAugmenter LSTM inference | Tags triangulated points `estimated_from_video` and augmented markers `predicted_model` |
-| `opensim` | OpenSim 4.6 Python API (`opensim`) and `opensim-cmd.exe` subprocess runner | Registers `C:\OpenSim 4.6\Geometry` and runs CLI tools inside run-specific temp dirs |
+| `opensim` | OpenSim 4.6 Python API (`opensim`) and `opensim-cmd.exe` subprocess runner | Resolves OpenSim geometry from the configured installation and runs CLI tools inside run-specific temp dirs |
 | `kinematics` | Coordinate transforms, SI/degree conversions, gait-event detection, angle metrics | Never assumes gait events exist; returns explicit status when heel-strike is absent |
 | `kinetics` | External-loads validation, GRF/moment normalization, OpenSim 4.6 Inverse Dynamics | Refuses to compute or label joint moments without measured external forces |
 | `quality` | Stage-wise QC checks and composite risk scoring | Produces per-stage `StageQCResult` and unified `SessionQAReport` |

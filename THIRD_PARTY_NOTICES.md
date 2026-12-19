@@ -5,8 +5,8 @@ Motion2Mechanics builds on open-source biomechanics software, pretrained model s
 ## 1. OpenSim 4.6
 
 - **Project:** OpenSim (`https://opensim.stanford.edu/`, `https://github.com/opensim-org/opensim-core`)
-- **Version used:** `4.6` (build date `2026-07-08`, installed at `C:\OpenSim 4.6`)
-- **License:** Apache License 2.0 (`C:\OpenSim 4.6\LICENSE.txt`). Bundled third-party notices for JFreeChart/JCommon (LGPL), NetBeans/OpenSim GUI components (CDDL), and JxBrowser (proprietary GUI component) are listed in `C:\OpenSim 4.6\NOTICE.txt`.
+- **Version used:** `4.6`.
+- **License:** Apache License 2.0. Bundled third-party notices for JFreeChart/JCommon (LGPL), NetBeans/OpenSim GUI components (CDDL), and JxBrowser (proprietary GUI component) are listed in the OpenSim distribution's `NOTICE.txt`.
 - **Citation:** Seth A, Hicks JL, Uchida TK, Habib A, Dembia CL, Dunne JJ, et al. (2018). *OpenSim: Simulating musculoskeletal dynamics and neuromuscular control to study human and animal movement.* PLOS Computational Biology 14(7): e1006223.
 
 ## 2. OpenCap Core and OpenCap Processing

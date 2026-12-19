@@ -9,7 +9,7 @@ Motion2Mechanics does not train a pose-estimation foundation model from scratch.
   - Person detector: `mmpose/faster_rcnn_r50_fpn_coco.py`, checkpoint `faster_rcnn_r50_fpn_1x_coco_20200130-047c8118.pth` (`bbox_thr = 0.8` in `defaultOpenCapSettings.json`).
   - Pose model: `mmpose/hrnet_w48_coco_wholebody_384x288_dark_plus.py`, checkpoint `hrnet_w48_coco_wholebody_384x288_dark-f5726563_20200918.pth` (COCO-WholeBody, 133 keypoints, DARK coordinate decoding, input resolution `384x288`).
 - **License:** OpenMMLab (`mmpose` / `mmdet`) Apache-2.0; OpenCap wrapper scripts Apache-2.0. Check upstream OpenMMLab model zoo terms before commercial weight redistribution.
-- **Execution status on this workstation:** Blocked from live GPU inference because `opencap-core/mmpose/loop_mmpose.py` requires CUDA (`torch.cuda.is_available()`) and Docker image `stanfordnmbl/mmpose:0.1`, whereas this workstation has an integrated AMD Radeon 780M GPU and no Conda/CUDA. Track A consumes precomputed MMPose `.pkl` keypoints from `opencap-test-data` (`OutputPkl_mmpose_0.8`) and validates 2D keypoint quality and multi-view triangulation directly.
+- **Runtime requirements and use:** The upstream `opencap-core/mmpose/loop_mmpose.py` runtime uses CUDA and the `stanfordnmbl/mmpose:0.1` Docker image. When that runtime is unavailable, Track A accepts precomputed MMPose `.pkl` keypoints or user-provided 2D JSON/PKL inputs and validates keypoint quality and multi-view triangulation.
 
 ## 2. Upstream 3D Marker Augmenter (OpenCap LSTM `v0.3`)
 
@@ -21,7 +21,7 @@ Motion2Mechanics does not train a pose-estimation foundation model from scratch.
 
 ## 3. Deterministic Musculoskeletal Solver (OpenSim 4.6)
 
-- **Software:** OpenSim `4.6` (`C:\OpenSim 4.6`, build date `2026-07-08`), Apache-2.0.
+- **Software:** OpenSim `4.6`, Apache-2.0.
 - **Models used:**
   - Track A: `LaiUhlrich2022_scaled.osim` (from `opencap-test-data`, `Data/sync_2-cameras/OpenSimData/Model/LaiUhlrich2022_scaled.osim`).
   - Track B: Embedded `optimized_scale_and_markers.osim` extracted per participant from `addb_dataset_publication` `.b3d` files (Rajagopal-derived `No_Arm` model, 14 bodies, 25 coordinates, 31 markers, 80 muscles per `model.getMuscles().getSize()`).
